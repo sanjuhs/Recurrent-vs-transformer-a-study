@@ -10,7 +10,8 @@ except ModuleNotFoundError as exc:
         raise
     raise unittest.SkipTest("learning tests require PyTorch") from exc
 
-from learn import KINDS, Reader, evaluation_bits, run, update
+from curves import metrics
+from learn import KINDS, Reader, evaluate, evaluation_bits, run, training_path, update
 
 
 class ReaderTest(unittest.TestCase):
@@ -98,6 +99,21 @@ class ReaderTest(unittest.TestCase):
                 for bits in evaluation_bits(n).split(128):
                     signs = 2 * bits - 1
                     self.assertTrue(torch.equal(reader(signs).sign(), signs))
+
+    def test_checkpoints_leave_training_unchanged(self):
+        bits = evaluation_bits(4)
+        for kind in KINDS:
+            seen = []
+            for step, model in training_path(4, 3, kind, 1, [0, 1, 3]):
+                seen.append(step)
+                loss, errors = metrics(model, 2 * bits - 1)
+                correct, old_loss = evaluate(model, bits)
+                self.assertEqual(errors, bits.numel() - correct)
+                self.assertAlmostEqual(loss, old_loss, places=5)
+            self.assertEqual(seen, [0, 1, 3])
+            separate = run(4, 3, kind, 1, steps=3)
+            self.assertEqual(separate["correct"], correct)
+            self.assertEqual(separate["log_loss_bits"], old_loss)
 
     def test_training_repeats(self):
         for kind in KINDS:

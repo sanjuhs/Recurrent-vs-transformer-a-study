@@ -1,10 +1,18 @@
 # Can a recurrent model match a Transformer?
 
-**A recurrent model can match attention on some tasks. A fixed number of memory bits limits what it can recall from an arbitrarily long stream.** The key questions are how much information the task requires and how the model reads what it saved.
+**A one-bit recurrent state can match a predictor that sees the entire history on some streams.** For example, a model tracking whether a switch is on can remember its last setting across an arbitrary stretch of unrelated events. The practical question is how much predictive information a model can keep and use at a given training and memory budget.
 
-[Read the six-page research draft](paper/study.pdf) · [Proofs for the basic question](FOUNDATIONS.md) · [Training results](LEARNING.md) · [Prior work](RELATED.md)
+[Positive results and loss curves](RECURRENCE.md) · [Six-page research draft](paper/study.pdf) · [Retrieval proofs](FOUNDATIONS.md) · [Training protocol](LEARNING.md) · [Prior work](RELATED.md)
 
-## The shortest proof
+## How much can longer training help?
+
+We trained the 32-bit readers for eight times the original budget. The tied recurrent reader's test loss dropped about **420-fold**. By step 2,800 it matched the full attention reader's **100% sampled accuracy** while storing one eighth as many floats. Attention retained a small lead in log loss. These readers are simplified mechanisms trained from scratch.
+
+[![Log loss for the four readers during extended training](results/curves.png)](RECURRENCE.md#what-happened-with-eight-times-the-training)
+
+The [new study note](RECURRENCE.md) explains when a Transformer is itself a recurrence, why a finite-state predictor can approach optimal average loss on a fixed stationary source, and why the required state size matters. The [research draft](paper/study.pdf) studies a different question about the timing of partial clues and reports the original 350-step experiment.
+
+## When does exact recall require more state?
 
 Read two random bits. Keep **one bit** of memory. Only then learn whether to report the first or second bit.
 
@@ -32,7 +40,7 @@ These are exact optima, including for nonlinear encoders. The middle-left result
 
 This is a candidate research contribution. Priority is unverified. The basic retrieval separation, fractional caching, and selective recall all have [direct precedents](RELATED.md).
 
-## What did the models learn?
+## What did the models learn in the first 350 steps?
 
 A separate CPU experiment trains small readers on the original bit question, with no intermediate clue. Three readers use the generalized delta update from [RWKV-7, Eq. (17)](https://arxiv.org/abs/2503.14456v2). They differ in the output vector used to read the state. A fourth reader uses one full softmax attention head. These are isolated mechanisms trained from scratch.
 

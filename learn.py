@@ -109,19 +109,31 @@ def evaluate(model, bits):
     return correct, bce / math.log(2)
 
 
-def run(n, width, kind, seed, steps=STEPS):
+def training_path(n, width, kind, seed, checkpoints):
+    """Yield the same live reader at each checkpoint, without restarting Adam."""
+    checkpoints = tuple(checkpoints)
+    if not checkpoints or checkpoints[0] < 0 or sorted(set(checkpoints)) != list(checkpoints):
+        raise ValueError("Use strictly increasing nonnegative checkpoints")
     torch.manual_seed(seed)
     model = Reader(n, width, kind)
     train = torch.Generator().manual_seed(10_000 + seed)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.025)
-    test = evaluation_bits(n)
-    for step in range(1, steps + 1):
+    if checkpoints[0] == 0:
+        yield 0, model
+    for step in range(1, checkpoints[-1] + 1):
         bits = torch.randint(2, (64, n), generator=train).float()
         loss = F.binary_cross_entropy_with_logits(model(2 * bits - 1), bits)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
         optimizer.step()
+        if step in checkpoints:
+            yield step, model
+
+
+def run(n, width, kind, seed, steps=STEPS):
+    _, model = next(training_path(n, width, kind, seed, [steps]))
+    test = evaluation_bits(n)
     correct, loss_bits = evaluate(model, test)
     return dict(
         reader=kind, n=n, width=width, seed=seed, steps=steps,
