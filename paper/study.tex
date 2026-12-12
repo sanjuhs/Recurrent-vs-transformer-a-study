@@ -1,0 +1,205 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.97in,top=0.98in,bottom=0.93in,headheight=15pt,headsep=19pt,footskip=30pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,mathptmx,booktabs,graphicx,xcolor,microtype,fancyhdr,titlesec}
+\usepackage{hyperref}
+\definecolor{ink}{HTML}{172F41}
+\definecolor{teal}{HTML}{006E67}
+\definecolor{graytext}{HTML}{526878}
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=teal,citecolor=teal,
+pdftitle={When does a clue arrive too late? Finite memory for delayed queries}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\bfseries\color{teal}FINITE MEMORY FOR DELAYED QUERIES}
+\fancyhead[R]{\sffamily\footnotesize\color{graytext}Research draft \enspace / \enspace December 2026}
+\fancyfoot[L]{\sffamily\footnotesize\color{graytext}Working paper \enspace / \enspace Not peer reviewed}
+\fancyfoot[R]{\sffamily\small\bfseries\color{teal}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\titleformat{\section}{\sffamily\bfseries\Large\color{ink}}{\thesection}{0.75em}{}
+\titleformat{\subsection}{\sffamily\bfseries\normalsize\color{teal}}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{8pt}{7pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\setlength\parindent{0pt}
+\setlength\parskip{5.2pt}
+\linespread{1.04}
+\setlength{\emergencystretch}{1.5em}
+\newcommand{\term}[1]{\textcolor{teal}{\textbf{#1.}}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\capt}[1]{{\small\color{graytext}#1\par}}
+\newcommand{\arx}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\newcommand{\repolink}{\href{https://github.com/sanjuhs/Recurrent-vs-transformer-a-study}{sanjuhs/Recurrent-vs-transformer-a-study}}
+\begin{document}
+\color{ink}
+{\fontsize{25}{29}\selectfont\sffamily\bfseries When does a clue arrive too late?\par}
+{\Large\sffamily Finite memory for delayed queries\par}
+\vspace{4pt}
+\term{Abstract} A reader sees independent records, receives a clue about which records may matter, and must accept new data before learning the exact question. How much of the past can it still use? We characterize the asymptotically optimal expected log loss by a linear program on a finite tree of public events. The converse covers arbitrary coded states. Nested partitions attain the bound up to an exponentially small gap for a fixed tree. In a symmetric example, with room for two records and a clue naming $k$ of $2k$ earlier records, equality is possible exactly when $k$ divides the record length in bits. A finite search certifies the smallest case. A separate neural experiment shows how a restrictive readout can impair recall even when the physical memory budget is ample.
+
+\section{A clue between two writes}
+Imagine reading four independent two-bit codes. You can keep four bits. Someone tells you that only the first and third codes still matter. A new two-bit code arrives. Half the time the question will concern the new code, otherwise it will concern one of the two surviving codes with equal probability. The clue is a uniformly chosen pair, independent of the five fair codes. It remains visible.
+
+\begin{center}
+\includegraphics[width=\linewidth]{timing.pdf}
+\end{center}
+\capt{\textbf{Figure 1.} An example with the clue $\{A,C\}$. Each colored cell stores one bit. Keep a bit of every old code, drop two after the clue, then store both bits of the new code. The state never exceeds four bits.}
+
+The state determines the new code exactly. Each eligible old code has one unknown bit. Predicting the corresponding posterior costs $(1/2)\cdot 0+(1/2)\cdot 1=1/2$ bit per question, or \textbf{1/4 bit per requested bit}. Saving a fixed pair of complete old codes leaves a $1/6$ chance that the clue misses both. The best such policy costs $7/24$ per bit. Moving the same clue until after the new code has entered memory raises the optimum to $3/8$.
+
+\term{Why study timing} In the standard INDEX task an arbitrary question follows a stream. Exact answers require retaining all independent bits \cite{wen,chen}. Here the reader gets partial information before a second demand on its memory. Changing only the time of the clue separates initial compression, selective forgetting and final readout. Attention with a growing cache can keep the entire input. The results apply to any one-pass system under a hard state budget, including a finite-precision recurrent model without a second source of context.
+
+\term{Scope} The symbols $d$ and $k$ refer to record length and clue size in Sections 2--4. Section 5 separately studies a matrix reader of width $h$ trained on random bits. Its neural accuracy results have no role in the information-theoretic proof.
+
+\newpage
+\section{A memory allocation problem on a tree}
+\term{Protocol} Fix a finite rooted tree with positive branch probabilities. A path is drawn independently of all data and model randomness. Each public node $v$ reveals its identity and then a batch of fresh records. All records are independent uniform $d$-bit strings, each arriving once per path. Write $F_v$ for all records seen through $v$. After the update the state $S_v$ has at most $2^{bd}$ values, for a fixed integer $b\ge 0$. The update sees only the previous state, the public node and the fresh batch. It may use arbitrary computation. All persistent data-dependent information counts toward the budget.
+
+At leaf $\ell$ of probability $p_\ell$, a public question $J$ is drawn from a known distribution $q_{\ell i}$ on $F_\ell$, independently of data and model randomness given $\ell$. The decoder predicts a distribution on the \emph{whole} requested record from $(\ell,J,S_\ell)$. The score is expected base-two negative log probability divided by $d$. Autoregressive scoring of that record by the chain rule gives the same objective. Independent bit predictions need not. Write $L_d$ for the optimal score. Randomization cannot improve the optimum, since we may fix all independent random tapes and reoptimize the decoder.
+
+\subsection{An information bound for arbitrary encoders}
+Allocate $r_{vi}\in[0,1]$ for $i\in F_v$. An old record's allocation can only decrease along a path. Define
+\begin{equation}
+ L_* = 1-\max_r \sum_{\ell}p_\ell\sum_{i\in F_\ell} q_{\ell i}r_{\ell i},
+ \qquad \sum_{i\in F_v} r_{vi}\le b,\quad r_{vi}\le r_{ui}\quad (u\to v,\ i\in F_u).
+ \label{lp}
+\end{equation}
+\term{Theorem 1} For every $d$, $L_d\ge L_*$. There is a positive integer $D$ depending only on a chosen optimal vertex of (\ref{lp}) such that $L_d=L_*$ whenever $D$ divides $d$. For the fixed tree and budget,
+\[
+ 0\le L_d-L_* = O_D(2^{-d/D}/d).
+\]
+
+\term{Converse} Use the law conditional on reaching node $v$, and set $r_{vi}=I(X_i;S_v)/d$. Independence and conditional subadditivity give $\sum_{i\in F_v}I(X_i;S_v)\le I(X_{F_v};S_v)\le bd$. For an old record along an edge $u\to v$, the parent law is unchanged by that branch, and $X_i\to S_u\to S_v$ is Markov since new records are independent. Data processing gives the edge constraint. The minimum expected log loss equals posterior entropy \cite{no}. At leaf $\ell$ it is $H(X_i\mid S_\ell)/d=1-r_{\ell i}$ for question $i$. Averaging proves the lower bound.
+
+\subsection{A constructive upper bound}
+The feasible polytope is rational and bounded. Choose a maximizing vertex with common denominator $D$. When $D\mid d$, retain the first $dr_{vi}$ bits per record and truncate as needed. For any $d$, rounding these counts down gives gap less than $1/d$. To improve it, let $m=\lfloor 2^{d/D}\rfloor$. At $r=a/D<1$ store the label $\lfloor X_i m^a/2^d\rfloor$, treating $X_i$ as an integer starting at zero. At $r=1$ keep the raw record. Compute any label directly from a raw record. Between fractional levels, coarsen by integer division by a power of $m$. The product of alphabet sizes at a node is at most $2^{bd}$, so a single state index suffices.
+
+For $r<1$ a label has at most $\lceil 2^d/m^a\rceil$ preimages. Its conditional entropy cost above $d(1-r)$ is at most $a(d/D-\log_2 m)+\log_2(1+m^a/2^d)=O_D(2^{-d/D})$. Division by $d$ proves the claim. This is an information result. The theorem gives no efficient method for learning these labels in neural activations. \hfill$\square$
+
+\newpage
+\section{When can the middle clue match an early one?}
+Fix $k\ge2$ and $b=2$. The reader sees $2k$ old records $X_1,\dots,X_{2k}$ and then one independent record $Y$. A clue names a uniformly random $k$-subset $A$ of the old indices. The question selects $Y$ with probability $2/(k+2)$ and each $i\in A$ with probability $1/(k+2)$. The clue can arrive before all records, between $X$ and $Y$, or after $Y$ has been committed to memory. The final question always comes last.
+
+\term{Theorem 2} The early and late optima, and the middle lower bound, are
+\[
+ L_{\mathrm{early}}=\frac{k-1}{k+2},\qquad
+ L_{\mathrm{middle}}\ge\frac{k-1}{k+2},\qquad
+ L_{\mathrm{late}}=\frac{k-1/2}{k+2}.
+\]
+Equality in the middle holds \textbf{if and only if} $k\mid d$, even allowing arbitrary nonlinear encoders.
+
+\term{Endpoints} At a single decision with known weights, the allocation in (\ref{lp}) stores the $b$ highest-weight records \cite{wang}. With the early clue save $Y$ and any member of $A$. With a late clue the state that already encoded $Y$ is independent of $A$. Any later update can only discard information. Average the question weights before allocating memory. Each old record has weight $1/[2(k+2)]$. Store $Y$ and one old record. Both constructions meet their bounds.
+
+\term{Middle construction} The early optimum lower-bounds the middle loss since an early reader can ignore its clue until needed. A fractional allocation keeps $1/k$ of each old record and after the clue keeps those fractions for $A$ together with $Y$. This allocates two records of space at both stages. When $k\mid d$, literal bit prefixes suffice.
+
+\subsection{Necessity of divisibility}
+Suppose a deterministic scheme reaches the lower bound. Let $S$ denote its state before the clue and $T_A$ its state after $Y$ for a given $A$. Write $a_i=I(X_i;S)$, $t_i=I(X_i;T_A)$ and $y=I(Y;T_A)$ under this branch. Each branch satisfies
+\[
+ 2y+\sum_{i\in A}t_i \le d+2d=3d,\qquad t_i\le a_i.
+\]
+Equality of the average forces equality on every branch, hence $y=d$ and $\sum_{i\in A}t_i=d$. Each subset has $\sum_{i\in A}a_i\ge d$, and its average is at most $d$ since $\sum_i a_i\le2d$. Thus $t_i=a_i$ for every eligible pair $(A,i)$.
+
+Write $Z=(X_A,Y)$. The chain $\sum_j I(Z_j;T_A)\le I(Z;T_A)\le H(T_A)\le2d$ is now tight. Consequently $T_A$ is uniform on $2^{2d}$ labels, deterministic given $Z$, and the components of $Z$ are conditionally independent given $T_A$. Each label's preimage is therefore a Cartesian product with $2^{(k-1)d}$ elements, since $Z$ is uniform on $2^{(k+1)d}$ inputs. The $Y$ coordinate is fixed because $y=d$.
+
+Fix any reachable $s$ and let $c_i(s)$ be the support size of $X_i$ given $S=s$. Equality of data processing in $X_i\to S\to T_A$ gives $I(X_i;S\mid T_A)=0$ and hence identical posteriors given $s$ and given any reachable $t$ from $s$ on that branch. Every clue is possible from $s$. Given $T_A=t$ the support of $Y$ is a singleton, so
+\[
+ \prod_{i\in A} c_i(s) = 2^{(k-1)d}\quad\text{for every } A.
+\]
+Swapping a single index shows all $c_i(s)$ are equal. Their common integer value would have to be $2^{(k-1)d/k}$, forcing $k\mid d$ by prime factorization. With Bayes decoding, finitely many deterministic state maps remain and a minimum exists, so nonattainment gives a strict gap. \hfill$\square$
+
+\newpage
+\section{Finite records and a check over all encoders}
+How costly is failure of divisibility? Consider two streaming strategies. Their losses give upper bounds on the optimum. The first strategy allocates whole numbers of raw bits per record. Both choose what to keep using public information.
+
+\subsection{The optimal allocation of raw bits}
+Write $d=kq+r$ with $0\le r<k$. Store $q$ bits per old record and one extra bit for any $2r$ of them. After the clue retain $Y$ and up to $d$ eligible old bits. If $U$ counts extra bits inside $A$, this achieves
+\[
+ L_{\rm raw}=\frac{k-1+\E[(r-U)_+]/d}{k+2},
+ \qquad \Pr(U=t)=\frac{\binom{2r}{t}\binom{2k-2r}{k-t}}{\binom{2k}{k}} .
+\]
+Each bit of $Y$ has twice the weight of an eligible old bit. Thus the residual space for eligible bits is $d$. For pre-clue counts $s_i$ the expected useful old storage is $\E[\min(d,\sum_{i\in A}s_i)]$. One can fill all $2d$ slots. Moving one bit from a larger count to a smaller one when they differ by at least two never decreases the expectation. Pair the subsets containing exactly one of these indices by exchange and use concavity of the capped sum. The other subsets are unchanged. Repeating yields the balanced allocation. This proves optimality among predetermined raw-bit allocations. Free value-dependent addresses would change the problem.
+
+\subsection{Packing bucket labels into the state}
+With $m=\lfloor 2^{d/k}\rfloor$, store one of $m$ nearly equal bucket labels for each old record as in Theorem 1. Pack the $2k$ labels into a single integer. After the clue retain $k$ labels and the full $Y$. Both stages fit since $m^k\le 2^d$. A bucket of size $s$ costs $\log_2 s$ bits when queried and occurs with probability $s/2^d$. For $k=2,d=7$, the $11$ buckets have sizes $11$ and $12$. The packed strategy beats every predetermined raw-bit allocation. At small $d$ it can also perform worse.
+
+\begin{center}
+\begin{tabular}{lrrrrrr}
+\toprule
+Bits per record $d$ & 1 & 2 & 3 & 5 & 7 & 11\\
+\midrule
+Best raw bits & .291667 & .250000 & .263889 & .258333 & .255952 & .253788\\
+Packed labels & .500000 & .250000 & .333333 & .268226 & .252987 & .250374\\
+\bottomrule
+\end{tabular}
+\end{center}
+\capt{\textbf{Table 1.} Middle clue with $k=2$. Lower is better. The optimum equals .25 for even $d$ and strictly exceeds .25 for odd $d$. For odd $d>1$ these constructions leave the exact optimum open.}
+
+\subsection{An integer certificate for the four-bit prefix}
+With $k=2,d=1$, retaining two old bits achieves $7/24$. To exclude any improvement, even by an arbitrary map of all four old bits, enumerate the $171{,}798{,}901$ partitions of 16 inputs into four states. Refining a partition with fewer cells can only help, since later maps can ignore distinctions. For a cell of $n$ equiprobable inputs and a bit with $a$ ones, let $u=\min(a,n-a)$. Concavity and $h_2(1/4)>4/5$ give the integer bound $5n h_2(a/n)\ge\min(16u,3n+4u)$.
+
+For each pair $\{i,j\}$ four times its loss is at least both 1 and $H(X_i\mid S)+H(X_j\mid S)$. Using these bounds eliminates all but $10{,}080$ prefix partitions. For each survivor, minimize the integer bound separately per pair over all $1{,}701$ four-cell partitions of the eight $(S,Y)$ values, weighted by their multiplicities. The smallest resulting lower bound is $1290/3840>7/24$. The repository gives the full pruning proof and executable certificate.
+
+\newpage
+\section{A separate test of what the readout can access}
+A neural system can fail before its physical storage limit binds. We measure readout capacity on ordinary INDEX, where a uniformly random position is requested after the input. This separate experiment does not test the divisibility theorem.
+
+\subsection{Three readouts of the same matrix}
+Use one width-$h$ recurrent head with the generalized delta update of Peng et al.\ \cite{peng}, Eq.~(17), omitting the rest of the network. The input is a one-hot position and signed bit $x_i\in\{-1,1\}$. Starting at zero, update
+\[
+ S_i=S_{i-1}\left[\operatorname{diag}(w)-p(a\odot p)^\top\right]+v\tilde k^\top,\qquad
+ \tilde k=k\odot[1+\alpha\odot(a-1)].
+\]
+Here $k$ is a key, $p$ its normalized rescaling, and $a,w$ are input-dependent gates. The value is $v=b_i+x_i b_*$ with learned positional and sign vectors. Learn a query $q_j$ per address. Predict one for a strictly positive logit. See \texttt{LEARNING.md} for the complete parameterization.
+
+\term{Proposition 3} In exact arithmetic the shared output $u^\top S_n q_j$ permits perfect classification of all strings exactly when $n\le h$. With query-specific output $u_j^\top S_n q_j$ the threshold is $n\le h^2$. This holds both for independent $u_j$ (bilinear) and for $u_j=u+b_j$ (tied). The latter reuses model weights and has no access to $x_j$ at query time.
+
+\term{Necessity} The joint vector of logits is a fixed linear map of $S_n^\top u$ or of the $h^2$ entries of $S_n$, respectively. If $n$ exceeds its input dimension, choose a nonzero left null vector $c$ with at least one positive coordinate. A string with ones exactly on those coordinates would require a strictly positive dot product with $c$, a contradiction.
+
+\term{Construction} For the shared output, assign one column to each bit. Write $x_i e_1$ with key $e_i$, set $\alpha=0$, and choose constant positive decay. Erasure acts on a column that is still zero. Read that column with $u=e_1$. For query-specific outputs assign each bit a distinct cell $(r,c)$. Set $k=p=q_i=e_c$, $v=u_i=e_r$, $\alpha=2$, $a=\sigma(x_i\ln 2)$ and $w=\exp(-e^{-1/2}/2)>2/3$ in every channel. This writes $x_i/3$ in that cell. The transition scales column $c$ by $w-a>0$ and all other columns by $w>0$. For the tied case take $u=b_*=0$, $b_i=e_r$. Each sign survives until queried in exact arithmetic. Finite-precision underflow can spoil this. \hfill$\square$
+
+\subsection{Training on CPU}
+Each score averages three seeds after 350 Adam steps, batch size 64, learning rate .025. The readers see matched random strings. Attention stores $2nh$ floats for keys and values. The recurrent heads store $h^2$. Each setting trains its own address table. At $n=4,12$ evaluation covers every string, including training examples. At $n=32$ we evaluate all queries for 4,096 independently sampled strings.
+
+\begin{center}
+\begin{tabular}{rrr rrrr}
+\toprule
+$n$ & $h$ & State / cache floats & Shared & Tied & Bilinear & Attention\\
+\midrule
+4 & 8   & 64 / 64 & 100 & 100 & 100 & 100\\
+12 & 8  & 64 / 192 & 91.266 & 100 & 100 & 100\\
+32 & 8  & 64 / 512 & 65.284 & \textbf{99.998} & 99.982 & 100\\
+32 & 32 & 1,024 / 2,048 & 99.680 & 100 & 99.985 & 100\\
+\bottomrule
+\end{tabular}
+\end{center}
+\capt{\textbf{Table 2.} Mean accuracy in percent across 48 runs. At $(n,h)=(32,8)$ shared and tied each use 1,336 parameters and 64 floats of state, with identical initial weights. They train separately. Tied makes six errors in 393,216 decisions over three seeds. Bilinear adds 248 parameters. Compute varies and no production checkpoint was tested.}
+
+\newpage
+\section{What this establishes and what remains open}
+\term{Relation to previous work} The basic separation on retrieval and copying is established \cite{wen,jelassi}. The single-stage entropy budget appears in recent work on representation capacity \cite{bang,chen}, and static popularity-based allocation follows the single-user caching analysis of Wang et al.\ \cite{wang}. Soft-TTL \cite{ttl} progressively evicts fractions under an average constraint. The multi-layer information bottleneck \cite{ib} studies successive representations of a source. These precedents motivate a hard per-node budget with fresh data arriving between public events. The mathematical question here is when a fractional information bound is attainable by an arbitrary finite state.
+
+Park and Yang \cite{park} study cues provided before a list, including experiments on RWKV-7. Lindqvist and Orvieto \cite{lindqvist} show how training changes associative recall in linear attention. Our timing example holds the clue and query law fixed and inserts one fresh competing record. Neither cued recall nor fractional caching alone constitutes a novelty claim. We have not established priority for the tree or divisibility results.
+
+\term{Implications for Goose} The inference state of RWKV-7 has a fixed number of entries for fixed model size \cite{peng}. The bounds concern their total accessible information. They do not predict which real data can be compressed. In Table 3 of \cite{peng}, RWKV7-World3-2.9B and Qwen2.5-3B have reported English averages of 71.5 and 71.4, yet their MMLU scores are 55.0 and 65.7. These are different training runs and data mixtures. On a bounded vocabulary and horizon, even a general recurrent prefix table can reproduce a Transformer's predictions at exponential cost. Training efficiency, held-out quality and memory use remain different questions.
+
+\term{Limits and next test} The public clock and branch are free inputs here. An autonomous system must also store any control information it needs. Correlated records, content-dependent clues, second passes and external retrieval change the constraints. Our neural ablation tests a separate mechanism. A stronger study would train full recurrent and attention blocks on the \emph{same} delayed-clue task, count every persistent bit, match parameter and compute budgets in separate comparisons, and measure gaps to the bound across multiple widths, seeds and unseen lengths. For general nondivisible $d$, the exact coded optimum remains open in this study.
+
+\renewcommand{\refname}{References}
+\begingroup
+\small
+\begin{thebibliography}{12}
+\setlength{\itemsep}{2.8pt}\setlength{\parskip}{0pt}
+\bibitem{wen} K. Wen, X. Dang and K. Lyu. RNNs Are Not Transformers (Yet): The Key Bottleneck on In-context Retrieval. Theorem 4.6. \arx{2402.18510v4}.
+\bibitem{chen} W. Chen et al. The Capability Convergence Hypothesis: Capability from Access Structure, Not Scale. Theorem 1. \arx{2607.14144v2}.
+\bibitem{no} A. No and T. Weissman. Universality of Logarithmic Loss in Lossy Compression. \arx{1709.00134v1}.
+\bibitem{wang} C.-Y. Wang, S. H. Lim and M. Gastpar. Information-Theoretic Caching: Sequential Coding for Computing. Proposition 1. \arx{1504.00553v2}.
+\bibitem{peng} B. Peng et al. RWKV-7 \textquotedblleft Goose\textquotedblright{} with Expressive Dynamic State Evolution. \arx{2503.14456v2}.
+\bibitem{jelassi} S. Jelassi et al. Repeat After Me: Transformers are Better than State Space Models at Copying. \arx{2402.01032v2}.
+\bibitem{bang} J. Bang and M. Paw{\l}owski. Neural Information Causality: A Random-Access Capacity Law for Representation Learning. \arx{2605.09316v2}.
+\bibitem{ttl} J. Goseling and O. Simeone. Soft-TTL: Time-Varying Fractional Caching. \arx{1807.03537v1}.
+\bibitem{ib} Q. Yang, P. Piantanida and D. G\"und\"uz. The Multi-layer Information Bottleneck Problem. \arx{1711.05102v1}.
+\bibitem{park} C. F. Park and F. Yang. When Less Memory Helps: Selective Recall and Compression Pressure in Recurrent Models. \arx{2611.40596v1}.
+\bibitem{lindqvist} J. Lindqvist and A. Orvieto. Eliciting the Recall Capacity of Linear Attention. \arx{2611.32969v1}.
+\end{thebibliography}
+\endgroup
+\smallskip
+{\footnotesize\sffamily Code, tests and raw results \enspace\repolink}
+\end{document}

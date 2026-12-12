@@ -1,0 +1,4 @@
+# Tested on CPython 3.12. Install PyTorch separately for the neural experiments.
+numpy==2.3.5
+scipy==1.17.0
+reportlab==4.4.9
