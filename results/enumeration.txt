@@ -1,0 +1,9 @@
+K4, one-bit records, two state bits
+Prefix partitions: 171798901
+Pruned by prefix bounds: 171788821
+Expanded prefix partitions: 10080
+Final partitions per edge: 1701
+Final partitions checked across all six edges: 102876480
+Lowest expanded lower bound: 1290/3840
+Required lower bound: 1120/3840
+Certified lower bound: 7/24 bits per query
