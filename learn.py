@@ -1,4 +1,4 @@
-"""Train three small associative readers on INDEX. See LEARNING.md for scope."""
+"""Train four small associative readers on INDEX. See LEARNING.md for scope."""
 
 import argparse
 import csv
@@ -12,7 +12,7 @@ from torch.nn import functional as F
 SETTINGS = ((4, 8), (12, 8), (32, 8), (32, 32))
 SEEDS = (1, 2, 3)
 STEPS = 350
-KINDS = ("delta", "bilinear", "attention")
+KINDS = ("delta", "tied", "bilinear", "attention")
 
 
 def project(signs, weights):
@@ -81,6 +81,10 @@ class Reader(nn.Module):
             x = F.scaled_dot_product_attention(queries, keys, values)
         else:
             x = (state @ queries.T).transpose(1, 2)
+        if self.kind == "tied":
+            # The last row projects the sign. Only reuse the positional rows here.
+            output = self.value[:-1][positions] + self.out.weight[0]
+            return (x * output).sum(dim=-1)
         if self.kind == "bilinear":
             return (x * self.query_out[positions]).sum(dim=-1)
         return self.out(x).squeeze(-1)

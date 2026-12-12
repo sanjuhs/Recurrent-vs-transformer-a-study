@@ -68,10 +68,22 @@ class ReaderTest(unittest.TestCase):
             bilinear.query_out.copy_(shared.out.weight.expand(4, -1))
         torch.testing.assert_close(shared(signs), bilinear(signs))
 
-    def test_bilinear_construction(self):
-        with torch.no_grad():
+    def test_tied_has_identical_initial_parameters(self):
+        for n, width in ((4, 8), (12, 8), (32, 8), (32, 32)):
+            torch.manual_seed(42)
+            shared = Reader(n, width, "delta")
+            torch.manual_seed(42)
+            tied = Reader(n, width, "tied")
+            self.assertEqual(sum(p.numel() for p in shared.parameters()),
+                             sum(p.numel() for p in tied.parameters()))
+            torch.testing.assert_close(shared.state_dict(), tied.state_dict(),
+                                       rtol=0, atol=0)
+
+    @torch.no_grad()
+    def test_bilinear_and_tied_constructions(self):
+        for kind in ("bilinear", "tied"):
             for n, width in ((4, 2), (9, 3), (12, 4), (32, 8)):
-                reader = Reader(n, width, "bilinear")
+                reader = Reader(n, width, kind)
                 for param in reader.parameters():
                     param.zero_()
                 reader.xi.fill_(1)
@@ -80,7 +92,9 @@ class ReaderTest(unittest.TestCase):
                 for i in range(n):
                     row, col = divmod(i, width)
                     reader.key[i, col] = reader.queries[i, col] = 1
-                    reader.value[i, row] = reader.query_out[i, row] = 1
+                    reader.value[i, row] = 1
+                    if kind == "bilinear":
+                        reader.query_out[i, row] = 1
                 for bits in evaluation_bits(n).split(128):
                     signs = 2 * bits - 1
                     self.assertTrue(torch.equal(reader(signs).sign(), signs))
