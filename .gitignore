@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+.pytest_cache/
+build/
+*.aux
+*.log
+*.out
+*.synctex.gz

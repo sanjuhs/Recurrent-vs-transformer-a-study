@@ -1,0 +1,7 @@
+n,bits,queries,register_correct,attention_correct,accuracy_ceiling,minimum_log_loss_bits
+2,1,8,6,8,3/4,1/2
+2,2,8,8,8,1,0
+4,2,64,48,64,13/16,1/2
+8,4,2048,1536,2048,53/64,1/2
+8,8,2048,2048,2048,1,0
+12,4,49152,32768,49152,799/1024,2/3
